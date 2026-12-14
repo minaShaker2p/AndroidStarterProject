@@ -88,10 +88,11 @@ app/src/main/java/com/android/starterproject/
 - `UiState` is a **sealed interface**, one case per screen mode, so a screen can't be in two modes at once and the
   compiler forces every `when` to handle each case. `PostsUiState` has `Loading`, `Content(posts, isRefreshing)`,
   `Empty` and `Error(error)`.
-- Failures that should not replace what's on screen are **one-off events**, not state. If a refresh fails while
-  cached posts are showing, the ViewModel sends the error through `errorEvents` (a `Channel` exposed as a `Flow`),
-  and the stateful screen shows it as a snackbar. If nothing is cached, the failure becomes the `Error` state with
-  a Retry button. This keeps cached content visible and means an error is delivered once.
+- The ViewModel never sends events to the UI; everything it has to say is in the `StateFlow`. If a refresh fails
+  while cached posts are showing, `Content.userMessage` carries the error, the screen shows it as a snackbar, and then
+  calls `onUserMessageShown()` to clear it. If nothing is cached, the failure becomes the `Error` state with a Retry
+  button. This follows the official
+  [UI events guidance](https://developer.android.com/topic/architecture/ui-layer/events).
 
 ## Adding a new feature
 

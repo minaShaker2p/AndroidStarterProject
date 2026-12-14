@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -37,11 +36,10 @@ import com.android.starterproject.domain.model.Post
 import com.android.starterproject.domain.result.AppError
 import com.android.starterproject.presentation.theme.AppTheme
 import com.android.starterproject.presentation.util.message
-import com.android.starterproject.presentation.util.toMessage
 
 /**
- * Stateful entry point: wires the ViewModel to the stateless [PostsContent] and turns one-off
- * error events into snackbars.
+ * Stateful entry point: wires the ViewModel to the stateless [PostsContent] and shows
+ * [PostsUiState.Content.userMessage] as a snackbar.
  */
 @Composable
 fun PostsScreen(
@@ -50,11 +48,13 @@ fun PostsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val userMessage = (state as? PostsUiState.Content)?.userMessage
+    val userMessageText = userMessage?.message()
 
-    LaunchedEffect(viewModel, context) {
-        viewModel.errorEvents.collect { error ->
-            snackbarHostState.showSnackbar(error.toMessage(context))
+    LaunchedEffect(userMessage) {
+        if (userMessageText != null) {
+            snackbarHostState.showSnackbar(userMessageText)
+            viewModel.onUserMessageShown()
         }
     }
 

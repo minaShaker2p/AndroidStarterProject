@@ -74,15 +74,18 @@ class PostsViewModelTest {
     }
 
     @Test
-    fun `keeps cached content and emits an error event when refresh fails`() = runTest {
+    fun `keeps cached content and exposes a message when refresh fails`() = runTest {
         val viewModel = createViewModel(refreshResult = AppResult.Failure(AppError.Http(500)))
 
-        viewModel.errorEvents.test {
-            assertEquals(AppError.Http(500), awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
         viewModel.uiState.test {
-            assertEquals(posts, awaitState<PostsUiState.Content>().posts)
+            val failed = awaitState<PostsUiState.Content> { it.userMessage != null }
+            assertEquals(posts, failed.posts)
+            assertEquals(AppError.Http(500), failed.userMessage)
+
+            viewModel.onUserMessageShown()
+
+            val shown = awaitState<PostsUiState.Content> { it.userMessage == null }
+            assertEquals(posts, shown.posts)
             cancelAndIgnoreRemainingEvents()
         }
     }

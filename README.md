@@ -85,7 +85,13 @@ app/src/main/java/com/android/starterproject/
   `uiState` with `collectAsStateWithLifecycle`, and a **stateless** composable (`PostsContent`) that only depends on
   its parameters. Put previews and UI tests on the stateless one.
 - ViewModels expose a single `StateFlow<UiState>`. The screen is a pure function of that state.
-- Errors are state (`UiState.error`), cleared by an `onErrorShown()` call, rather than one-shot events.
+- `UiState` is a **sealed interface**, one case per screen mode, so a screen can't be in two modes at once and the
+  compiler forces every `when` to handle each case. `PostsUiState` has `Loading`, `Content(posts, isRefreshing)`,
+  `Empty` and `Error(error)`.
+- Failures that should not replace what's on screen are **one-off events**, not state. If a refresh fails while
+  cached posts are showing, the ViewModel sends the error through `errorEvents` (a `Channel` exposed as a `Flow`),
+  and the stateful screen shows it as a snackbar. If nothing is cached, the failure becomes the `Error` state with
+  a Retry button. This keeps cached content visible and means an error is delivered once.
 
 ## Adding a new feature
 

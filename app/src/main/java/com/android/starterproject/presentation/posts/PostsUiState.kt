@@ -4,13 +4,26 @@ import com.android.starterproject.domain.model.Post
 import com.android.starterproject.domain.result.AppError
 
 /**
- * Everything the posts screen needs to draw itself. The screen is a pure function of this state.
+ * What the posts screen is showing. Exactly one of these at a time, so the screen never has to
+ * guess its mode from a combination of flags.
  *
- * - [isRefreshing] true while a network refresh is in flight.
- * - [error] the last refresh failure, or null. Cleared by [PostsViewModel.onErrorShown].
+ * A refresh that fails while [Content] is on screen is not a state: the cached list stays put and
+ * the failure is sent once through [PostsViewModel.errorEvents].
  */
-data class PostsUiState(
-    val posts: List<Post> = emptyList(),
-    val isRefreshing: Boolean = false,
-    val error: AppError? = null,
-)
+sealed interface PostsUiState {
+
+    /** First load, nothing cached yet. */
+    data object Loading : PostsUiState
+
+    /** Posts to show. [isRefreshing] is true while a background refresh is running. */
+    data class Content(
+        val posts: List<Post>,
+        val isRefreshing: Boolean = false,
+    ) : PostsUiState
+
+    /** Loaded successfully, but there are no posts. */
+    data object Empty : PostsUiState
+
+    /** Nothing cached and the refresh failed. */
+    data class Error(val error: AppError) : PostsUiState
+}

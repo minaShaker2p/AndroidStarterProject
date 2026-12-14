@@ -2,12 +2,14 @@ package com.android.starterproject.presentation.posts
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -23,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,19 +37,32 @@ import com.android.starterproject.domain.model.Post
 import com.android.starterproject.domain.result.AppError
 import com.android.starterproject.presentation.theme.AppTheme
 import com.android.starterproject.presentation.util.message
+import com.android.starterproject.presentation.util.toMessage
 
-/** Stateful entry point: wires the ViewModel to the stateless [PostsContent]. */
+/**
+ * Stateful entry point: wires the ViewModel to the stateless [PostsContent] and turns one-off
+ * error events into snackbars.
+ */
 @Composable
 fun PostsScreen(
     onPostClick: (Int) -> Unit,
     viewModel: PostsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LaunchedEffect(viewModel, context) {
+        viewModel.errorEvents.collect { error ->
+            snackbarHostState.showSnackbar(error.toMessage(context))
+        }
+    }
+
     PostsContent(
         state = state,
+        snackbarHostState = snackbarHostState,
         onPostClick = onPostClick,
         onRefresh = viewModel::refresh,
-        onErrorShown = viewModel::onErrorShown,
     )
 }
 
@@ -57,41 +73,43 @@ fun PostsContent(
     state: PostsUiState,
     onPostClick: (Int) -> Unit,
     onRefresh: () -> Unit,
-    onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val errorMessage = state.error?.message()
-
-    // With cached posts on screen, a failed refresh is a transient snackbar. With nothing to
-    // show, the error fills the screen instead (see below).
-    LaunchedEffect(state.error) {
-        if (errorMessage != null && state.posts.isNotEmpty()) {
-            snackbarHostState.showSnackbar(errorMessage)
-            onErrorShown()
-        }
-    }
-
     Scaffold(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text(stringResource(R.string.posts_title)) }) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-        ) {
-            when {
-                state.posts.isNotEmpty() -> PostList(state.posts, onPostClick)
-                errorMessage != null -> MessageWithRetry(errorMessage, onRetry = onRefresh)
-                !state.isRefreshing -> MessageWithRetry(
-                    stringResource(R.string.posts_empty),
-                    onRetry = onRefresh,
-                )
+        val contentModifier = Modifier
+            .padding(padding)
+            .fillMaxSize()
+
+        // One branch per state; the compiler checks that none is missed.
+        when (state) {
+            PostsUiState.Loading -> Box(contentModifier, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
             }
+
+            is PostsUiState.Content -> PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = contentModifier,
+            ) {
+                PostList(state.posts, onPostClick)
+            }
+
+            PostsUiState.Empty -> MessageWithRetry(
+                message = stringResource(R.string.posts_empty),
+                onRetry = onRefresh,
+                modifier = contentModifier,
+            )
+
+            is PostsUiState.Error -> MessageWithRetry(
+                message = state.error.message(),
+                onRetry = onRefresh,
+                modifier = contentModifier,
+            )
         }
     }
 }
@@ -111,11 +129,9 @@ private fun PostList(posts: List<Post>, onPostClick: (Int) -> Unit) {
 }
 
 @Composable
-private fun MessageWithRetry(message: String, onRetry: () -> Unit) {
+private fun MessageWithRetry(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -133,14 +149,26 @@ private val previewPosts = listOf(
 @Composable
 private fun PostsContentPreview() {
     AppTheme(dynamicColor = false) {
-        PostsContent(PostsUiState(posts = previewPosts), {}, {}, {})
+        PostsContent(PostsUiState.Content(previewPosts), {}, {})
     }
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun PostsContentErrorPreview() {
+private fun PostsLoadingPreview() {
+    AppTheme(dynamicColor = false) { PostsContent(PostsUiState.Loading, {}, {}) }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PostsEmptyPreview() {
+    AppTheme(dynamicColor = false) { PostsContent(PostsUiState.Empty, {}, {}) }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PostsErrorPreview() {
     AppTheme(dynamicColor = false) {
-        PostsContent(PostsUiState(error = AppError.Network), {}, {}, {})
+        PostsContent(PostsUiState.Error(AppError.Network), {}, {})
     }
 }

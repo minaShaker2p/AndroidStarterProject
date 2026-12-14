@@ -42,6 +42,16 @@ android {
     }
 }
 
+// Hilt 2.61 bundles an older kotlin-metadata-jvm that cannot read Kotlin 2.5 metadata.
+// Force the version that matches our Kotlin until Hilt ships a fix.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+            useVersion(libs.versions.kotlin.get())
+        }
+    }
+}
+
 dependencies {
     // Android core
     implementation(libs.androidx.core.ktx)

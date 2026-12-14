@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import com.android.starterproject.domain.model.Post
 import com.android.starterproject.domain.repository.PostRepository
 import com.android.starterproject.presentation.navigation.PostDetailRoute
+import com.android.starterproject.presentation.util.STOP_TIMEOUT_MILLIS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,7 @@ class PostDetailViewModel @Inject constructor(
         .map { post -> PostDetailUiState(post = post, isLoading = false) }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000L),
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
             initialValue = PostDetailUiState(),
         )
 }

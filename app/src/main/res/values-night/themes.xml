@@ -1,0 +1,4 @@
+<resources>
+    <!-- Base application theme (dark). -->
+    <style name="Theme.StarterProject" parent="android:Theme.Material.NoActionBar" />
+</resources>

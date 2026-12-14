@@ -1,0 +1,4 @@
+<resources>
+    <!-- Base application theme. Compose's MaterialTheme handles colors and typography. -->
+    <style name="Theme.StarterProject" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

@@ -1,0 +1,47 @@
+# --- Gradle / build output ---
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+*.class
+*.log
+
+# --- Local machine config (SDK paths, etc.) ---
+local.properties
+
+# --- Android Studio / IntelliJ ---
+*.iml
+.idea/*
+!.idea/codeStyles/
+!.idea/runConfigurations/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# --- OS files ---
+.DS_Store
+Thumbs.db
+
+# --- Signing keys and secrets (never commit) ---
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+secrets.properties
+.env
+.env.*
+
+# --- Build artifacts ---
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# --- Test / lint reports ---
+lint-results*.html
+lint-results*.xml
+lint-baseline.xml.bak
+
+# --- Claude Code local settings ---
+.claude/settings.local.json

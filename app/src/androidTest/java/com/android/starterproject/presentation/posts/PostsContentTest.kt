@@ -20,11 +20,11 @@ class PostsContentTest {
     private val posts = listOf(Post(1, 1, "First post", "Body one"), Post(2, 1, "Second post", "Body two"))
 
     @Test
-    fun showsPosts_andReportsClickedId() {
+    fun content_showsPosts_andReportsClickedId() {
         var clickedId: Int? = null
         composeRule.setContent {
             AppTheme {
-                PostsContent(PostsUiState(posts = posts), { clickedId = it }, {}, {})
+                PostsContent(PostsUiState.Content(posts), onPostClick = { clickedId = it }, onRefresh = {})
             }
         }
 
@@ -35,11 +35,15 @@ class PostsContentTest {
     }
 
     @Test
-    fun showsErrorAndRetry_whenNoPostsAndRefreshFailed() {
+    fun error_showsMessage_andRetryTriggersRefresh() {
         var retried = false
         composeRule.setContent {
             AppTheme {
-                PostsContent(PostsUiState(error = AppError.Network), {}, { retried = true }, {})
+                PostsContent(
+                    PostsUiState.Error(AppError.Network),
+                    onPostClick = {},
+                    onRefresh = { retried = true },
+                )
             }
         }
 
@@ -50,9 +54,9 @@ class PostsContentTest {
     }
 
     @Test
-    fun showsEmptyState_whenNothingToShowAndNotRefreshing() {
+    fun empty_showsEmptyMessage() {
         composeRule.setContent {
-            AppTheme { PostsContent(PostsUiState(), {}, {}, {}) }
+            AppTheme { PostsContent(PostsUiState.Empty, onPostClick = {}, onRefresh = {}) }
         }
 
         composeRule.onNodeWithText("No posts yet").assertIsDisplayed()

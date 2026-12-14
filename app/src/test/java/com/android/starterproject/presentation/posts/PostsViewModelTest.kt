@@ -11,11 +11,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,56 +36,86 @@ class PostsViewModelTest {
     }
 
     @Test
-    fun `refreshes on creation and exposes posts without error`() = runTest {
+    fun `shows content after a successful refresh`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.uiState.test {
-            val state = awaitState { it.posts.isNotEmpty() && !it.isRefreshing }
+            val state = awaitState<PostsUiState.Content> { !it.isRefreshing }
 
             assertEquals(posts, state.posts)
-            assertNull(state.error)
             cancelAndIgnoreRemainingEvents()
         }
         coVerify(exactly = 1) { repository.refreshPosts() }
     }
 
     @Test
-    fun `failed refresh exposes the error`() = runTest {
+    fun `shows empty when refresh succeeds with no posts`() = runTest {
+        val viewModel = createViewModel(cached = emptyList())
+
+        viewModel.uiState.test {
+            awaitState<PostsUiState.Empty>()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `shows error when refresh fails and nothing is cached`() = runTest {
         val viewModel = createViewModel(
             cached = emptyList(),
             refreshResult = AppResult.Failure(AppError.Network),
         )
 
         viewModel.uiState.test {
-            val state = awaitState { it.error != null }
+            val state = awaitState<PostsUiState.Error>()
 
             assertEquals(AppError.Network, state.error)
-            assertFalse(state.isRefreshing)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `onErrorShown clears the error`() = runTest {
+    fun `keeps cached content and emits an error event when refresh fails`() = runTest {
         val viewModel = createViewModel(refreshResult = AppResult.Failure(AppError.Http(500)))
 
+        viewModel.errorEvents.test {
+            assertEquals(AppError.Http(500), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
         viewModel.uiState.test {
-            awaitState { it.error != null }
-
-            viewModel.onErrorShown()
-
-            assertNull(awaitState { it.error == null }.error)
+            assertEquals(posts, awaitState<PostsUiState.Content>().posts)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
-    /** Skips intermediate emissions (the state is built from several flows) until [predicate]. */
-    private suspend fun ReceiveTurbine<PostsUiState>.awaitState(
-        predicate: (PostsUiState) -> Boolean,
-    ): PostsUiState {
+    @Test
+    fun `retry after an error recovers to content`() = runTest {
+        // A MutableStateFlow stands in for Room: a successful refresh writes into it.
+        val database = MutableStateFlow(emptyList<Post>())
+        every { repository.observePosts() } returns database
+        coEvery { repository.refreshPosts() } returns AppResult.Failure(AppError.Network)
+        val viewModel = PostsViewModel(repository)
+
+        viewModel.uiState.test {
+            awaitState<PostsUiState.Error>()
+
+            coEvery { repository.refreshPosts() } coAnswers {
+                database.value = posts
+                AppResult.Success(Unit)
+            }
+            viewModel.refresh()
+
+            assertEquals(posts, awaitState<PostsUiState.Content>().posts)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** Skips earlier emissions (the state is built from several flows) until the wanted type. */
+    private suspend inline fun <reified S : PostsUiState> ReceiveTurbine<PostsUiState>.awaitState(
+        predicate: (S) -> Boolean = { true },
+    ): S {
         while (true) {
             val item = awaitItem()
-            if (predicate(item)) return item
+            if (item is S && predicate(item)) return item
         }
     }
 }

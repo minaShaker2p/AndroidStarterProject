@@ -14,7 +14,7 @@ interface PostDao {
     fun observePosts(): Flow<List<PostEntity>>
 
     @Query("SELECT * FROM posts WHERE id = :id")
-    suspend fun getPost(id: Int): PostEntity?
+    fun observePost(id: Int): Flow<PostEntity?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(posts: List<PostEntity>)

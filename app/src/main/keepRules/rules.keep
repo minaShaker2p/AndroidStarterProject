@@ -10,3 +10,6 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# Gson reflects over DTO fields; keep them (and their names) so R8 doesn't strip or rename them.
+-keep class com.android.starterproject.data.remote.** { *; }
